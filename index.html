@@ -443,7 +443,10 @@
             <p class="text-xs font-medium text-slate-200">Analyzing candlestick structure &amp; rejection wicks...</p>
           </div>
 
-          <h3 class="text-xs font-semibold text-slate-400 mb-3">Technical Breakdown</h3>
+          <div class="flex items-center justify-between gap-3 mb-3">
+            <h3 class="text-xs font-semibold text-slate-400">Technical Breakdown</h3>
+            <span id="modelUsedText" class="text-xs font-mono text-slate-400 tabular-nums">Model: --</span>
+          </div>
 
           <dl class="divide-y divide-slate-800/80 text-sm">
             <div class="py-3 flex flex-col gap-1">
@@ -649,6 +652,7 @@
         trendText: document.getElementById('trendText'),
         keyLevelText: document.getElementById('keyLevelText'),
         reasoningText: document.getElementById('reasoningText'),
+        modelUsedText: document.getElementById('modelUsedText'),
 
         totalSignalsCount: document.getElementById('totalSignalsCount'),
         winsCount: document.getElementById('winsCount'),
@@ -1308,7 +1312,13 @@
           if (err && err.name === 'AbortError') {
             return;
           }
-          showError(err.message || 'Unexpected error during analysis.');
+          if (err && err.status === 503) {
+            showError(
+              'Temporary Google server load (HTTP 503): Gemini models are experiencing high demand right now. Your tab share remains connected—please retry in a few seconds.'
+            );
+          } else {
+            showError(err.message || 'Unexpected error during analysis.');
+          }
         } finally {
           state.isAnalyzing = false;
           state.activeAbortController = null;
@@ -1347,13 +1357,33 @@
         }
 
         if (!response.ok) {
-          throw new Error(data.error || `Backend proxy error (HTTP ${response.status}).`);
+          const err = new Error(data.error || `Backend proxy error (HTTP ${response.status}).`);
+          err.status = response.status;
+          throw err;
         }
 
         return normalizeAnalysisResult(data);
       }
 
-      async function callDirectGeminiOverride(imageBase64, timeframe, apiKey, signal) {
+      function sleepWithSignal(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal?.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+          }, ms);
+          function onAbort() {
+            clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+          }
+          signal?.addEventListener('abort', onAbort, { once: true });
+        });
+      }
+
+      async function invokeDirectGeminiModel(model, imageBase64, timeframe, apiKey, useThinkingConfig, signal) {
         const systemPrompt = [
           'You are an institutional quantitative technical analyst specializing in short-expiry candlestick price action.',
           'Analyze the visible candlestick chart focusing on the last 5 to 10 candles, wick rejections, body momentum, and nearby support/resistance levels for the specified timeframe.',
@@ -1361,7 +1391,27 @@
           'Keep reasoning strictly to 2 concise, actionable sentences.'
         ].join(' ');
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const generationConfig = {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              signal: { type: 'STRING', enum: ['CALL', 'PUT', 'WAIT'] },
+              confidence: { type: 'INTEGER' },
+              pattern: { type: 'STRING' },
+              trend: { type: 'STRING' },
+              key_level: { type: 'STRING' },
+              reasoning: { type: 'STRING' }
+            },
+            required: ['signal', 'confidence', 'pattern', 'trend', 'key_level', 'reasoning']
+          }
+        };
+
+        if (useThinkingConfig) {
+          generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+        }
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const payload = {
           systemInstruction: {
             parts: [{ text: systemPrompt }]
@@ -1382,22 +1432,7 @@
               ]
             }
           ],
-          generationConfig: {
-            thinkingConfig: { thinkingLevel: 'low' },
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                signal: { type: 'STRING', enum: ['CALL', 'PUT', 'WAIT'] },
-                confidence: { type: 'INTEGER' },
-                pattern: { type: 'STRING' },
-                trend: { type: 'STRING' },
-                key_level: { type: 'STRING' },
-                reasoning: { type: 'STRING' }
-              },
-              required: ['signal', 'confidence', 'pattern', 'trend', 'key_level', 'reasoning']
-            }
-          }
+          generationConfig
         };
 
         const response = await fetch(endpoint, {
@@ -1408,22 +1443,56 @@
         });
 
         const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          const msg = data?.error?.message || `Gemini API returned HTTP ${response.status}.`;
-          if (response.status === 429) {
-            throw new Error(`Rate limit exceeded (HTTP 429): ${msg}`);
+        return { ok: response.ok, status: response.status, data };
+      }
+
+      async function callDirectGeminiOverride(imageBase64, timeframe, apiKey, signal) {
+        const primaryModel = 'gemini-3.8-flash';
+        const retryDelays = [1000, 2000];
+        let modelUsed = primaryModel;
+        let res = null;
+
+        for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+          res = await invokeDirectGeminiModel(primaryModel, imageBase64, timeframe, apiKey, true, signal);
+          if (res.status !== 503) break;
+          if (attempt < retryDelays.length) {
+            const jitter = 50 + Math.floor(Math.random() * 250);
+            await sleepWithSignal(retryDelays[attempt] + jitter, signal);
           }
-          throw new Error(msg);
         }
 
-        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (res && res.status === 503) {
+          const fallbacks = [
+            { model: 'gemini-3.5-flash-lite', thinking: true },
+            { model: 'gemini-2.5-flash-lite', thinking: false }
+          ];
+          for (const fb of fallbacks) {
+            res = await invokeDirectGeminiModel(fb.model, imageBase64, timeframe, apiKey, fb.thinking, signal);
+            modelUsed = fb.model;
+            if (res.ok) break;
+            if (![503, 404, 400].includes(res.status)) break;
+          }
+        }
+
+        if (!res || !res.ok) {
+          const msg = res?.data?.error?.message || `Gemini API returned HTTP ${res?.status || 502}.`;
+          const err = new Error(
+            res?.status === 429
+              ? `Rate limit exceeded (HTTP 429): ${msg}`
+              : msg
+          );
+          err.status = res?.status || 502;
+          throw err;
+        }
+
+        const candidateText = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!candidateText) {
           throw new Error('Gemini API returned an empty response.');
         }
 
         const cleanJson = candidateText.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
         const parsed = JSON.parse(cleanJson);
-        return normalizeAnalysisResult(parsed);
+        return normalizeAnalysisResult({ ...parsed, model_used: modelUsed });
       }
 
       function normalizeAnalysisResult(data) {
@@ -1437,7 +1506,8 @@
           pattern: String(data?.pattern || 'Unclassified Price Action'),
           trend: String(data?.trend || 'Neutral / Ranging'),
           key_level: String(data?.key_level || 'No clear level identified'),
-          reasoning: String(data?.reasoning || 'No reasoning provided.')
+          reasoning: String(data?.reasoning || 'No reasoning provided.'),
+          model_used: String(data?.model_used || 'gemini-3.8-flash')
         };
       }
 
@@ -1445,7 +1515,7 @@
       // Signal Card & Breakdown Rendering
       // -----------------------------------------------------------------------
       function renderSignalResult(result, captureMs) {
-        const { signal, confidence, pattern, trend, key_level, reasoning } = result;
+        const { signal, confidence, pattern, trend, key_level, reasoning, model_used } = result;
 
         el.signalCardSurface.className = 'p-5 rounded-lg border transition-colors';
         el.signalIconContainer.className = 'w-10 h-10 rounded-lg border flex items-center justify-center shrink-0';
@@ -1486,6 +1556,14 @@
         el.trendText.textContent = trend;
         el.keyLevelText.textContent = key_level;
         el.reasoningText.textContent = reasoning;
+
+        const isFallback = model_used && model_used !== 'gemini-3.8-flash';
+        el.modelUsedText.textContent = isFallback
+          ? `Model: ${model_used} (Fallback)`
+          : `Model: ${model_used || 'gemini-3.8-flash'}`;
+        el.modelUsedText.className = isFallback
+          ? 'text-xs font-mono text-amber-400 tabular-nums'
+          : 'text-xs font-mono text-slate-400 tabular-nums';
       }
 
       function showError(message) {
