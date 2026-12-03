@@ -1,0 +1,6 @@
+{
+  "name": "Quotex Chart Pattern & Next-Candle Analyzer",
+  "description": "Real-time candlestick chart screen-capture analyzer and next-candle directional assistant powered by Gemini Vision.",
+  "requestFramePermissions": ["display-capture"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

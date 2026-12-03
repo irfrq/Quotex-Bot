@@ -1,0 +1,1649 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quotex Chart Pattern &amp; Next-Candle Analyzer</title>
+  <meta name="description" content="Real-time candlestick chart screen-capture analyzer and next-candle directional assistant powered by Gemini Vision." />
+  <meta property="og:title" content="Quotex Chart Pattern &amp; Next-Candle Analyzer" />
+  <meta property="og:description" content="Real-time candlestick chart screen-capture analyzer and next-candle directional assistant powered by Gemini Vision." />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#0B0F17',
+            surface: '#111827',
+            surfaceAlt: '#151E2E',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html {
+      color-scheme: dark;
+      scroll-behavior: smooth;
+    }
+    body {
+      background-color: #0B0F17;
+      color: #E2E8F0;
+      letter-spacing: 0.01em;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom scrollbar for signal log */
+    .terminal-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .terminal-scroll::-webkit-scrollbar-track {
+      background: #0B0F17;
+    }
+    .terminal-scroll::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 3px;
+    }
+    .terminal-scroll::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-canvas text-slate-200 font-sans antialiased selection:bg-sky-500/30 selection:text-sky-100">
+
+  <!-- Top Navigation Bar (3-Zone Contract) -->
+  <header class="border-b border-slate-800/90 bg-canvas/95 sticky top-0 z-30 backdrop-blur-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <!-- Zone 1: Brand Wordmark -->
+      <a href="./" class="flex items-center gap-2.5 text-base sm:text-lg font-semibold tracking-tight text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-md">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5v4" /><rect x="7" y="9" width="4" height="6" rx="1" /><path d="M9 15v4" />
+          <path d="M17 3v2" /><rect x="15" y="5" width="4" height="8" rx="1" /><path d="M17 13v6" />
+        </svg>
+        <span>Quotex Chart Analyzer</span>
+      </a>
+
+      <!-- Zone 2: Clean Single-Line Nav Links -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-400" aria-label="Primary Navigation">
+        <a href="#live-feed" class="hover:text-slate-100 transition-colors whitespace-nowrap shrink-0">Live Feed</a>
+        <a href="#signal-terminal" class="hover:text-slate-100 transition-colors whitespace-nowrap shrink-0">Signal Terminal</a>
+        <a href="#history-log" class="hover:text-slate-100 transition-colors whitespace-nowrap shrink-0">History Log</a>
+      </nav>
+
+      <!-- Zone 3: Single Primary Utility Action -->
+      <div class="flex items-center shrink-0">
+        <button
+          id="toggleSettingsBtn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="settingsDrawer"
+          class="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-200 bg-surface border border-slate-700/80 rounded-lg hover:bg-slate-800 hover:border-slate-600 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        >
+          <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Settings Drawer -->
+  <section id="settingsDrawer" class="hidden border-b border-slate-800 bg-surface" aria-label="API Override and Routing Settings">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="flex items-center gap-3 text-sm font-semibold text-slate-100">
+            <span>Local Testing API Key Override</span>
+            <span class="text-slate-600" aria-hidden="true">/</span>
+            <span id="routingModeLabel" class="text-xs font-mono font-normal text-emerald-400">Active Route: PHP Proxy (./analyze.php)</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Optional client-side Gemini API key stored in <code class="font-mono text-slate-300">localStorage</code> for local testing before deploying to PHP hosting. Leave blank in production so requests route securely through <code class="font-mono text-slate-300">./analyze.php</code> without exposing your key in the browser.
+          </p>
+        </div>
+
+        <form id="apiKeyForm" class="flex flex-wrap items-center gap-2.5">
+          <div class="relative">
+            <input
+              id="localApiKeyInput"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Paste Gemini API key for local test..."
+              class="w-64 sm:w-80 px-3.5 py-2 pr-16 text-xs sm:text-sm font-mono bg-canvas border border-slate-700 rounded-lg text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
+            />
+            <button
+              id="toggleKeyVisibilityBtn"
+              type="button"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200 px-1.5 py-0.5 rounded"
+            >
+              Show
+            </button>
+          </div>
+          <button
+            type="submit"
+            class="px-4 py-2 text-xs sm:text-sm font-medium bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors whitespace-nowrap shrink-0"
+          >
+            Save Override
+          </button>
+          <button
+            id="clearApiKeyBtn"
+            type="button"
+            class="px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          >
+            Use PHP Proxy
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Primary Split: Screen Capture + Signal Terminal -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column (7/12): Live Screen Capture & Execution Controls -->
+      <section id="live-feed" class="lg:col-span-7 bg-surface border border-slate-800 rounded-xl overflow-hidden">
+
+        <!-- Capture Header Bar -->
+        <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h1 class="text-base font-semibold text-slate-100">Live Chart Screen Capture</h1>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums">
+              <span class="inline-flex items-center gap-1.5">
+                <span id="connectionDot" class="w-2 h-2 rounded-full bg-slate-600"></span>
+                <span id="connectionText" class="font-medium text-slate-300">Not Connected</span>
+              </span>
+              <span aria-hidden="true" class="text-slate-600">&middot;</span>
+              <span id="snapshotMetaText" class="font-mono text-slate-400">No frame captured</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="selectTabBtn"
+              type="button"
+              class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+              <span>1. Select Quotex Chart Tab</span>
+            </button>
+            <button
+              id="disconnectTabBtn"
+              type="button"
+              disabled
+              class="px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-800/80 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
+            >
+              Disconnect Tab
+            </button>
+          </div>
+        </div>
+
+        <!-- Video Preview + Interactive Crop Overlay -->
+        <div class="p-4 sm:p-5 bg-[#080C14]">
+          <div id="previewStage" class="relative w-full aspect-video bg-[#05080E] border border-slate-800/90 rounded-lg overflow-hidden select-none">
+            <video
+              id="previewVideo"
+              autoplay
+              muted
+              playsinline
+              class="w-full h-full object-contain hidden"
+            ></video>
+
+            <!-- Empty State when no tab is connected -->
+            <div id="emptyCaptureState" class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 py-8">
+              <div class="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center mb-3.5 text-slate-400">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3v18h18" /><path d="M7 14l4-4 4 3 5-6" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-200">No Chart Tab Connected</p>
+              <p class="mt-1.5 text-xs text-slate-400 max-w-md leading-relaxed">
+                Click <strong class="text-slate-200 font-medium">1. Select Quotex Chart Tab</strong> above and select your live Quotex browser tab. Enable the Chart Focus Crop overlay to isolate the candlestick area and exclude sidebars or account balances.
+              </p>
+            </div>
+
+            <!-- Interactive Chart Focus / Crop Overlay -->
+            <div id="cropOverlay" class="absolute inset-0 hidden pointer-events-none">
+              <!-- Darkened outer masks -->
+              <div id="maskTop" class="absolute left-0 right-0 top-0 bg-black/60 pointer-events-none"></div>
+              <div id="maskBottom" class="absolute left-0 right-0 bottom-0 bg-black/60 pointer-events-none"></div>
+              <div id="maskLeft" class="absolute left-0 bg-black/60 pointer-events-none"></div>
+              <div id="maskRight" class="absolute right-0 bg-black/60 pointer-events-none"></div>
+
+              <!-- Draggable & Resizable Selection Box -->
+              <div
+                id="cropBox"
+                class="absolute border-2 border-sky-400 cursor-move pointer-events-auto touch-none shadow-[0_0_0_1px_rgba(15,23,42,0.8)]"
+              >
+                <div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-canvas/85 text-[11px] font-mono text-sky-300 rounded tabular-nums pointer-events-none">
+                  <span id="cropDimensionsLabel">Focus: 76% &times; 78%</span>
+                </div>
+                <!-- Rule-of-thirds visual guides -->
+                <div class="absolute inset-x-0 top-1/3 border-t border-sky-400/20 pointer-events-none"></div>
+                <div class="absolute inset-x-0 top-2/3 border-t border-sky-400/20 pointer-events-none"></div>
+                <div class="absolute inset-y-0 left-1/3 border-l border-sky-400/20 pointer-events-none"></div>
+                <div class="absolute inset-y-0 left-2/3 border-l border-sky-400/20 pointer-events-none"></div>
+
+                <!-- 4 Corner Resize Handles -->
+                <button type="button" data-handle="nw" aria-label="Resize top-left crop corner" class="crop-handle absolute -top-1.5 -left-1.5 w-3.5 h-3.5 bg-sky-400 border border-canvas rounded-xs cursor-nwse-resize touch-none"></button>
+                <button type="button" data-handle="ne" aria-label="Resize top-right crop corner" class="crop-handle absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-sky-400 border border-canvas rounded-xs cursor-nesw-resize touch-none"></button>
+                <button type="button" data-handle="sw" aria-label="Resize bottom-left crop corner" class="crop-handle absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 bg-sky-400 border border-canvas rounded-xs cursor-nesw-resize touch-none"></button>
+                <button type="button" data-handle="se" aria-label="Resize bottom-right crop corner" class="crop-handle absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-sky-400 border border-canvas rounded-xs cursor-nwse-resize touch-none"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Crop & Audio Toolbar -->
+          <div class="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="toggleCropBtn"
+                type="button"
+                aria-pressed="false"
+                class="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-surface border border-slate-700 text-slate-300 hover:text-slate-100 hover:border-slate-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" />
+                </svg>
+                <span>Chart Focus / Crop Region</span>
+              </button>
+              <button
+                id="resetCropBtn"
+                type="button"
+                class="hidden px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 bg-surface border border-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                Reset Crop
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="inline-flex items-center gap-2.5 select-none">
+                <label for="voiceAlertToggle" class="text-xs font-medium text-slate-300 cursor-pointer">Voice Alerts</label>
+                <button
+                  id="voiceAlertToggle"
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-slate-700 bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                >
+                  <span id="voiceAlertKnob" class="pointer-events-none inline-block h-4 w-4 translate-x-0.5 translate-y-[1px] rounded-full bg-slate-400 transition-transform"></span>
+                </button>
+              </div>
+              <button
+                id="testVoiceBtn"
+                type="button"
+                class="px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700 rounded-md transition-colors whitespace-nowrap shrink-0"
+              >
+                Test Voice
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Execution Controls & Clock-Synced Scheduler -->
+        <div class="px-5 py-4 border-t border-slate-800 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <!-- Timeframe Selector -->
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-medium text-slate-400 whitespace-nowrap">Timeframe</span>
+              <div id="timeframeSelector" class="inline-flex items-center p-1 bg-canvas border border-slate-800 rounded-lg" role="group" aria-label="Candle Timeframe">
+                <button type="button" data-tf="5s" class="tf-btn px-2.5 py-1 text-xs font-mono font-medium rounded-md text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap">5s</button>
+                <button type="button" data-tf="15s" class="tf-btn px-2.5 py-1 text-xs font-mono font-medium rounded-md text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap">15s</button>
+                <button type="button" data-tf="30s" class="tf-btn px-2.5 py-1 text-xs font-mono font-medium rounded-md text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap">30s</button>
+                <button type="button" data-tf="1m" class="tf-btn px-2.5 py-1 text-xs font-mono font-medium rounded-md bg-slate-800 text-slate-50 shadow-sm transition-colors whitespace-nowrap">1m</button>
+                <button type="button" data-tf="5m" class="tf-btn px-2.5 py-1 text-xs font-mono font-medium rounded-md text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap">5m</button>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="startAutoBtn"
+                type="button"
+                disabled
+                class="px-4 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:pointer-events-none text-white rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                Start Auto-Analysis
+              </button>
+              <button
+                id="stopAutoBtn"
+                type="button"
+                disabled
+                class="px-4 py-2 text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:pointer-events-none text-white rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+              >
+                Stop Analysis
+              </button>
+              <button
+                id="analyzeNowBtn"
+                type="button"
+                disabled
+                class="px-4 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-100 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                Analyze Now (Single)
+              </button>
+            </div>
+          </div>
+
+          <!-- Clock-Synced Countdown & Quota Telemetry Strip -->
+          <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs tabular-nums">
+            <div class="flex flex-wrap items-center gap-2 text-slate-400">
+              <span>Status:</span>
+              <span id="engineStatusText" class="font-medium text-slate-200">Stopped / Idle</span>
+              <span aria-hidden="true" class="text-slate-600">&middot;</span>
+              <span id="countdownText" class="font-mono text-sky-400">Next capture in: --</span>
+              <span id="cooldownNotice" class="hidden font-mono text-amber-400">(15s RPM cooldown active)</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-slate-400 font-mono">
+              <span id="systemClockText">Clock: --:--:--</span>
+              <span aria-hidden="true" class="text-slate-600">&middot;</span>
+              <span>Daily Requests: <strong id="dailyCounterText" class="text-slate-200 font-semibold">0</strong></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column (5/12): Trading Terminal Signal & Breakdown -->
+      <section id="signal-terminal" class="lg:col-span-5 bg-surface border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+
+        <!-- Terminal Header -->
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-4">
+          <h2 class="text-base font-semibold text-slate-100">Next-Candle Signal Terminal</h2>
+          <span id="activeTimeframeLabel" class="text-xs font-mono text-slate-400 tabular-nums">Timeframe: 1m &middot; Trigger -4s</span>
+        </div>
+
+        <!-- Inline Error Banner (hidden by default) -->
+        <div id="errorBanner" class="hidden mx-5 mt-4 p-3.5 rounded-lg bg-rose-950/50 border border-rose-500/40 text-xs text-rose-200 leading-relaxed" role="alert">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="font-semibold text-rose-100">Analysis Request Failed</p>
+              <p id="errorMessageText" class="mt-1 text-rose-200/90"></p>
+            </div>
+            <button id="dismissErrorBtn" type="button" class="text-rose-300 hover:text-white shrink-0 px-1.5 py-0.5 rounded">Dismiss</button>
+          </div>
+        </div>
+
+        <!-- Primary Signal Card -->
+        <div class="p-5 border-b border-slate-800">
+          <div id="signalCardSurface" class="p-5 rounded-lg bg-canvas border border-slate-800 transition-colors">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs font-medium text-slate-400">Directional Bias</p>
+                <div class="mt-2 flex items-center gap-3">
+                  <span id="signalIconContainer" class="w-10 h-10 rounded-lg bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                  </span>
+                  <span id="signalBadgeText" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-200">
+                    AWAITING CAPTURE
+                  </span>
+                </div>
+              </div>
+
+              <div class="text-right shrink-0">
+                <p class="text-xs font-medium text-slate-400">Confidence</p>
+                <p id="confidenceValueText" class="mt-1.5 text-2xl sm:text-3xl font-mono font-bold text-slate-200 tabular-nums">--%</p>
+              </div>
+            </div>
+
+            <!-- Confidence Progress Bar -->
+            <div class="mt-4 h-2 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800/80">
+              <div id="confidenceBar" class="h-full bg-slate-600 transition-all duration-200" style="width: 0%"></div>
+            </div>
+
+            <!-- Expiry & Timestamp Metadata -->
+            <div class="mt-4 pt-3.5 border-t border-slate-800/80 grid grid-cols-2 gap-4 text-xs tabular-nums">
+              <div>
+                <span class="block text-slate-400">Suggested Expiry</span>
+                <span id="suggestedExpiryText" class="mt-1 block font-mono font-medium text-slate-200">--</span>
+              </div>
+              <div class="text-right">
+                <span class="block text-slate-400">Analysis Timestamp</span>
+                <span id="analysisTimestampText" class="mt-1 block font-mono font-medium text-slate-200">--:--:--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Technical Breakdown Panel -->
+        <div class="p-5 flex-1 relative">
+          <!-- Loading Indicator Overlay -->
+          <div id="analyzingOverlay" class="hidden absolute inset-0 bg-surface/85 backdrop-blur-[1px] z-10 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <svg class="w-7 h-7 text-sky-400 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-85" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+            </svg>
+            <p class="text-xs font-medium text-slate-200">Analyzing candlestick structure &amp; rejection wicks...</p>
+          </div>
+
+          <h3 class="text-xs font-semibold text-slate-400 mb-3">Technical Breakdown</h3>
+
+          <dl class="divide-y divide-slate-800/80 text-sm">
+            <div class="py-3 flex flex-col gap-1">
+              <dt class="text-xs text-slate-400">Detected Candlestick Pattern</dt>
+              <dd id="patternText" class="font-medium text-slate-100">Connect a Quotex chart tab and run an analysis.</dd>
+            </div>
+
+            <div class="py-3 flex flex-col gap-1">
+              <dt class="text-xs text-slate-400">Micro-Trend &amp; Momentum State</dt>
+              <dd id="trendText" class="font-medium text-slate-100">--</dd>
+            </div>
+
+            <div class="py-3 flex flex-col gap-1">
+              <dt class="text-xs text-slate-400">Support / Resistance &amp; Wick Rejection</dt>
+              <dd id="keyLevelText" class="font-medium text-slate-100">--</dd>
+            </div>
+
+            <div class="pt-3 flex flex-col gap-1.5">
+              <dt class="text-xs text-slate-400">Actionable Reasoning</dt>
+              <dd id="reasoningText" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Waiting for chart snapshot. Triggers automatically 4 seconds prior to candle close when Auto-Analysis is started.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Section: Live Signal History Log -->
+    <section id="history-log" class="bg-surface border border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-base font-semibold text-slate-100">Live Signal History Log</h2>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums font-mono">
+            <span>Signals: <strong id="totalSignalsCount" class="text-slate-200">0</strong></span>
+            <span aria-hidden="true" class="text-slate-600">&middot;</span>
+            <span>Wins: <strong id="winsCount" class="text-emerald-400">0</strong></span>
+            <span aria-hidden="true" class="text-slate-600">&middot;</span>
+            <span>Losses: <strong id="lossesCount" class="text-rose-400">0</strong></span>
+            <span aria-hidden="true" class="text-slate-600">&middot;</span>
+            <span>Session Win-Rate: <strong id="winRateText" class="text-slate-100">--%</strong></span>
+          </div>
+        </div>
+
+        <button
+          id="clearLogBtn"
+          type="button"
+          disabled
+          class="px-3.5 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+        >
+          Clear Log
+        </button>
+      </div>
+
+      <div class="max-h-[360px] overflow-auto terminal-scroll">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="sticky top-0 bg-canvas border-b border-slate-800 text-xs text-slate-400 z-10">
+            <tr>
+              <th scope="col" class="py-3 px-5 font-medium whitespace-nowrap">Timestamp</th>
+              <th scope="col" class="py-3 px-4 font-medium whitespace-nowrap">Timeframe</th>
+              <th scope="col" class="py-3 px-4 font-medium whitespace-nowrap">Direction</th>
+              <th scope="col" class="py-3 px-4 font-medium">Detected Pattern</th>
+              <th scope="col" class="py-3 px-4 font-medium text-right whitespace-nowrap">Confidence</th>
+              <th scope="col" class="py-3 px-5 font-medium text-right whitespace-nowrap">Outcome</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-slate-800/80 tabular-nums">
+            <tr id="emptyHistoryRow">
+              <td colspan="6" class="py-10 px-5 text-center text-xs text-slate-400">
+                No signals logged yet. Capture a chart frame using <strong class="text-slate-300 font-medium">Start Auto-Analysis</strong> or <strong class="text-slate-300 font-medium">Analyze Now (Single)</strong>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Quiet Footer Disclaimer -->
+  <footer class="border-t border-slate-800/80 bg-canvas mt-auto">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Technical pattern-recognition assistant for educational and demo testing only. Not financial or investment advice.</p>
+      <p class="font-mono text-slate-600">Subfolder-safe relative proxy: ./analyze.php</p>
+    </div>
+  </footer>
+
+  <!-- Hidden Offscreen Canvas for Sharp JPEG Frame Extraction -->
+  <canvas id="captureCanvas" class="hidden"></canvas>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // -----------------------------------------------------------------------
+      // Constants & Storage Keys
+      // -----------------------------------------------------------------------
+      const TIMEFRAME_SECONDS = {
+        '5s': 5,
+        '15s': 15,
+        '30s': 30,
+        '1m': 60,
+        '5m': 300
+      };
+      const LEAD_TIME_MS = 4000;          // Trigger 4 seconds before candle close
+      const MIN_AUTO_COOLDOWN_MS = 15000; // Enforce minimum 15s cooldown between auto-captures
+      const MAX_CAPTURE_WIDTH = 1280;
+      const JPEG_QUALITY = 0.85;
+
+      const STORAGE_KEYS = {
+        API_KEY_OVERRIDE: 'quotex_bot_gemini_api_key',
+        VOICE_ALERTS: 'quotex_bot_voice_alerts',
+        HISTORY_LOG: 'quotex_bot_signal_history',
+        DAILY_QUOTA: 'quotex_bot_daily_quota',
+        CROP_REGION: 'quotex_bot_crop_region'
+      };
+
+      const DEFAULT_CROP = { x: 0.08, y: 0.10, w: 0.76, h: 0.78 };
+
+      // -----------------------------------------------------------------------
+      // Application State
+      // -----------------------------------------------------------------------
+      const state = {
+        stream: null,
+        isConnected: false,
+        isRunning: false,
+        isAnalyzing: false,
+        timeframe: '1m',
+        cropEnabled: false,
+        crop: loadCropRegion(),
+        voiceEnabled: localStorage.getItem(STORAGE_KEYS.VOICE_ALERTS) === 'true',
+        localApiKey: (localStorage.getItem(STORAGE_KEYS.API_KEY_OVERRIDE) || '').trim(),
+        lastAutoCaptureAt: 0,
+        nextTargetAt: 0,
+        schedulerTimerId: null,
+        countdownTimerId: null,
+        activeAbortController: null,
+        history: loadHistory(),
+        dailyQuota: loadDailyQuota()
+      };
+
+      // -----------------------------------------------------------------------
+      // DOM References
+      // -----------------------------------------------------------------------
+      const el = {
+        toggleSettingsBtn: document.getElementById('toggleSettingsBtn'),
+        settingsDrawer: document.getElementById('settingsDrawer'),
+        routingModeLabel: document.getElementById('routingModeLabel'),
+        apiKeyForm: document.getElementById('apiKeyForm'),
+        localApiKeyInput: document.getElementById('localApiKeyInput'),
+        toggleKeyVisibilityBtn: document.getElementById('toggleKeyVisibilityBtn'),
+        clearApiKeyBtn: document.getElementById('clearApiKeyBtn'),
+
+        selectTabBtn: document.getElementById('selectTabBtn'),
+        disconnectTabBtn: document.getElementById('disconnectTabBtn'),
+        connectionDot: document.getElementById('connectionDot'),
+        connectionText: document.getElementById('connectionText'),
+        snapshotMetaText: document.getElementById('snapshotMetaText'),
+
+        previewStage: document.getElementById('previewStage'),
+        previewVideo: document.getElementById('previewVideo'),
+        emptyCaptureState: document.getElementById('emptyCaptureState'),
+        cropOverlay: document.getElementById('cropOverlay'),
+        cropBox: document.getElementById('cropBox'),
+        cropDimensionsLabel: document.getElementById('cropDimensionsLabel'),
+        maskTop: document.getElementById('maskTop'),
+        maskBottom: document.getElementById('maskBottom'),
+        maskLeft: document.getElementById('maskLeft'),
+        maskRight: document.getElementById('maskRight'),
+        toggleCropBtn: document.getElementById('toggleCropBtn'),
+        resetCropBtn: document.getElementById('resetCropBtn'),
+
+        voiceAlertToggle: document.getElementById('voiceAlertToggle'),
+        voiceAlertKnob: document.getElementById('voiceAlertKnob'),
+        testVoiceBtn: document.getElementById('testVoiceBtn'),
+
+        timeframeButtons: Array.from(document.querySelectorAll('.tf-btn')),
+        startAutoBtn: document.getElementById('startAutoBtn'),
+        stopAutoBtn: document.getElementById('stopAutoBtn'),
+        analyzeNowBtn: document.getElementById('analyzeNowBtn'),
+
+        engineStatusText: document.getElementById('engineStatusText'),
+        countdownText: document.getElementById('countdownText'),
+        cooldownNotice: document.getElementById('cooldownNotice'),
+        systemClockText: document.getElementById('systemClockText'),
+        dailyCounterText: document.getElementById('dailyCounterText'),
+        activeTimeframeLabel: document.getElementById('activeTimeframeLabel'),
+
+        errorBanner: document.getElementById('errorBanner'),
+        errorMessageText: document.getElementById('errorMessageText'),
+        dismissErrorBtn: document.getElementById('dismissErrorBtn'),
+
+        signalCardSurface: document.getElementById('signalCardSurface'),
+        signalIconContainer: document.getElementById('signalIconContainer'),
+        signalBadgeText: document.getElementById('signalBadgeText'),
+        confidenceValueText: document.getElementById('confidenceValueText'),
+        confidenceBar: document.getElementById('confidenceBar'),
+        suggestedExpiryText: document.getElementById('suggestedExpiryText'),
+        analysisTimestampText: document.getElementById('analysisTimestampText'),
+        analyzingOverlay: document.getElementById('analyzingOverlay'),
+
+        patternText: document.getElementById('patternText'),
+        trendText: document.getElementById('trendText'),
+        keyLevelText: document.getElementById('keyLevelText'),
+        reasoningText: document.getElementById('reasoningText'),
+
+        totalSignalsCount: document.getElementById('totalSignalsCount'),
+        winsCount: document.getElementById('winsCount'),
+        lossesCount: document.getElementById('lossesCount'),
+        winRateText: document.getElementById('winRateText'),
+        clearLogBtn: document.getElementById('clearLogBtn'),
+        historyTableBody: document.getElementById('historyTableBody'),
+        captureCanvas: document.getElementById('captureCanvas')
+      };
+
+      // -----------------------------------------------------------------------
+      // Persistence Helpers
+      // -----------------------------------------------------------------------
+      function getTodayKey() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function loadDailyQuota() {
+        const today = getTodayKey();
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.DAILY_QUOTA) || 'null');
+          if (raw && raw.date === today && typeof raw.count === 'number') {
+            return raw;
+          }
+        } catch (_) {}
+        return { date: today, count: 0 };
+      }
+
+      function incrementDailyQuota() {
+        const today = getTodayKey();
+        if (state.dailyQuota.date !== today) {
+          state.dailyQuota = { date: today, count: 0 };
+        }
+        state.dailyQuota.count += 1;
+        localStorage.setItem(STORAGE_KEYS.DAILY_QUOTA, JSON.stringify(state.dailyQuota));
+        el.dailyCounterText.textContent = String(state.dailyQuota.count);
+      }
+
+      function loadHistory() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY_LOG) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveHistory() {
+        localStorage.setItem(STORAGE_KEYS.HISTORY_LOG, JSON.stringify(state.history.slice(0, 100)));
+      }
+
+      function loadCropRegion() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.CROP_REGION) || 'null');
+          if (
+            parsed &&
+            typeof parsed.x === 'number' &&
+            typeof parsed.y === 'number' &&
+            typeof parsed.w === 'number' &&
+            typeof parsed.h === 'number'
+          ) {
+            return clampCrop(parsed);
+          }
+        } catch (_) {}
+        return { ...DEFAULT_CROP };
+      }
+
+      function saveCropRegion() {
+        localStorage.setItem(STORAGE_KEYS.CROP_REGION, JSON.stringify(state.crop));
+      }
+
+      function clampCrop(c) {
+        const minSize = 0.12;
+        const w = Math.max(minSize, Math.min(1, c.w));
+        const h = Math.max(minSize, Math.min(1, c.h));
+        const x = Math.max(0, Math.min(1 - w, c.x));
+        const y = Math.max(0, Math.min(1 - h, c.y));
+        return { x, y, w, h };
+      }
+
+      // -----------------------------------------------------------------------
+      // Formatting Helpers
+      // -----------------------------------------------------------------------
+      function formatTime(date) {
+        return date.toLocaleTimeString([], {
+          hour12: false,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+      }
+
+      function computeSuggestedExpiry(captureMs, tf) {
+        const candleMs = TIMEFRAME_SECONDS[tf] * 1000;
+        const currentClose = Math.ceil(captureMs / candleMs) * candleMs;
+        const msToCurrentClose = currentClose - captureMs;
+        // If captured near candle close (<= 10s), expiry is the upcoming next candle close
+        const targetClose = msToCurrentClose <= 10000 ? currentClose + candleMs : currentClose;
+        return `${tf} \u00b7 Closes ${formatTime(new Date(targetClose))}`;
+      }
+
+      // -----------------------------------------------------------------------
+      // Settings Drawer & Routing Mode
+      // -----------------------------------------------------------------------
+      function updateRoutingUI() {
+        el.localApiKeyInput.value = state.localApiKey;
+        if (state.localApiKey) {
+          el.routingModeLabel.textContent = 'Active Route: Local Browser Override (Direct Gemini REST)';
+          el.routingModeLabel.className = 'text-xs font-mono font-normal text-amber-400';
+        } else {
+          el.routingModeLabel.textContent = 'Active Route: PHP Proxy (./analyze.php)';
+          el.routingModeLabel.className = 'text-xs font-mono font-normal text-emerald-400';
+        }
+      }
+
+      el.toggleSettingsBtn.addEventListener('click', () => {
+        const isHidden = el.settingsDrawer.classList.contains('hidden');
+        el.settingsDrawer.classList.toggle('hidden', !isHidden);
+        el.toggleSettingsBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+
+      el.toggleKeyVisibilityBtn.addEventListener('click', () => {
+        const isPwd = el.localApiKeyInput.type === 'password';
+        el.localApiKeyInput.type = isPwd ? 'text' : 'password';
+        el.toggleKeyVisibilityBtn.textContent = isPwd ? 'Hide' : 'Show';
+      });
+
+      el.apiKeyForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.localApiKey = el.localApiKeyInput.value.trim();
+        if (state.localApiKey) {
+          localStorage.setItem(STORAGE_KEYS.API_KEY_OVERRIDE, state.localApiKey);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.API_KEY_OVERRIDE);
+        }
+        updateRoutingUI();
+        hideError();
+      });
+
+      el.clearApiKeyBtn.addEventListener('click', () => {
+        state.localApiKey = '';
+        localStorage.removeItem(STORAGE_KEYS.API_KEY_OVERRIDE);
+        updateRoutingUI();
+        hideError();
+      });
+
+      // -----------------------------------------------------------------------
+      // Voice Alerts (Web Speech API)
+      // -----------------------------------------------------------------------
+      function updateVoiceUI() {
+        el.voiceAlertToggle.setAttribute('aria-checked', String(state.voiceEnabled));
+        if (state.voiceEnabled) {
+          el.voiceAlertToggle.classList.remove('bg-slate-800', 'border-slate-700');
+          el.voiceAlertToggle.classList.add('bg-emerald-600', 'border-emerald-500');
+          el.voiceAlertKnob.classList.remove('translate-x-0.5', 'bg-slate-400');
+          el.voiceAlertKnob.classList.add('translate-x-[18px]', 'bg-white');
+        } else {
+          el.voiceAlertToggle.classList.add('bg-slate-800', 'border-slate-700');
+          el.voiceAlertToggle.classList.remove('bg-emerald-600', 'border-emerald-500');
+          el.voiceAlertKnob.classList.add('translate-x-0.5', 'bg-slate-400');
+          el.voiceAlertKnob.classList.remove('translate-x-[18px]', 'bg-white');
+        }
+      }
+
+      function speakSignal(signal, confidence) {
+        if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const spokenDirection = signal === 'CALL' ? 'Call' : signal === 'PUT' ? 'Put' : 'Wait';
+          const utterance = new SpeechSynthesisUtterance(`${spokenDirection}, ${confidence} percent`);
+          utterance.rate = 1.04;
+          utterance.pitch = 1.0;
+          window.speechSynthesis.speak(utterance);
+        } catch (_) {}
+      }
+
+      el.voiceAlertToggle.addEventListener('click', () => {
+        state.voiceEnabled = !state.voiceEnabled;
+        localStorage.setItem(STORAGE_KEYS.VOICE_ALERTS, String(state.voiceEnabled));
+        updateVoiceUI();
+      });
+
+      el.testVoiceBtn.addEventListener('click', () => {
+        if (!('speechSynthesis' in window)) {
+          showError('Web Speech API is not supported in this browser.');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('Call, 82 percent');
+        window.speechSynthesis.speak(u);
+      });
+
+      // -----------------------------------------------------------------------
+      // Live Screen Capture & Interactive Crop Region
+      // -----------------------------------------------------------------------
+      function getRenderedVideoRect() {
+        const stageW = el.previewStage.clientWidth;
+        const stageH = el.previewStage.clientHeight;
+        const vw = el.previewVideo.videoWidth || stageW;
+        const vh = el.previewVideo.videoHeight || stageH;
+
+        const stageAspect = stageW / stageH;
+        const videoAspect = vw / vh;
+
+        let renderW = stageW;
+        let renderH = stageH;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        if (videoAspect > stageAspect) {
+          renderW = stageW;
+          renderH = stageW / videoAspect;
+          offsetY = (stageH - renderH) / 2;
+        } else {
+          renderH = stageH;
+          renderW = stageH * videoAspect;
+          offsetX = (stageW - renderW) / 2;
+        }
+
+        return { offsetX, offsetY, renderW, renderH, stageW, stageH };
+      }
+
+      function renderCropOverlay() {
+        if (!state.cropEnabled || !state.isConnected) {
+          el.cropOverlay.classList.add('hidden');
+          return;
+        }
+
+        el.cropOverlay.classList.remove('hidden');
+        const rect = getRenderedVideoRect();
+
+        const left = rect.offsetX + state.crop.x * rect.renderW;
+        const top = rect.offsetY + state.crop.y * rect.renderH;
+        const width = state.crop.w * rect.renderW;
+        const height = state.crop.h * rect.renderH;
+
+        el.cropBox.style.left = `${left}px`;
+        el.cropBox.style.top = `${top}px`;
+        el.cropBox.style.width = `${width}px`;
+        el.cropBox.style.height = `${height}px`;
+
+        el.maskTop.style.height = `${Math.max(0, top)}px`;
+        el.maskBottom.style.height = `${Math.max(0, rect.stageH - (top + height))}px`;
+        el.maskLeft.style.top = `${top}px`;
+        el.maskLeft.style.height = `${height}px`;
+        el.maskLeft.style.width = `${Math.max(0, left)}px`;
+        el.maskRight.style.top = `${top}px`;
+        el.maskRight.style.height = `${height}px`;
+        el.maskRight.style.width = `${Math.max(0, rect.stageW - (left + width))}px`;
+
+        const pctW = Math.round(state.crop.w * 100);
+        const pctH = Math.round(state.crop.h * 100);
+        el.cropDimensionsLabel.textContent = `Focus: ${pctW}% \u00d7 ${pctH}%`;
+      }
+
+      function updateCropButtonUI() {
+        el.toggleCropBtn.setAttribute('aria-pressed', String(state.cropEnabled));
+        if (state.cropEnabled) {
+          el.toggleCropBtn.classList.remove('bg-surface', 'border-slate-700', 'text-slate-300');
+          el.toggleCropBtn.classList.add('bg-sky-600/20', 'border-sky-500/60', 'text-sky-200');
+          el.resetCropBtn.classList.remove('hidden');
+        } else {
+          el.toggleCropBtn.classList.add('bg-surface', 'border-slate-700', 'text-slate-300');
+          el.toggleCropBtn.classList.remove('bg-sky-600/20', 'border-sky-500/60', 'text-sky-200');
+          el.resetCropBtn.classList.add('hidden');
+        }
+        renderCropOverlay();
+      }
+
+      el.toggleCropBtn.addEventListener('click', () => {
+        state.cropEnabled = !state.cropEnabled;
+        updateCropButtonUI();
+      });
+
+      el.resetCropBtn.addEventListener('click', () => {
+        state.crop = { ...DEFAULT_CROP };
+        saveCropRegion();
+        renderCropOverlay();
+      });
+
+      // Pointer drag & resize for crop region
+      let dragState = null;
+
+      el.cropBox.addEventListener('pointerdown', (e) => {
+        if (!state.cropEnabled || !state.isConnected) return;
+        const handleEl = e.target.closest('.crop-handle');
+        const mode = handleEl ? handleEl.dataset.handle : 'move';
+        const rect = getRenderedVideoRect();
+
+        dragState = {
+          mode,
+          startX: e.clientX,
+          startY: e.clientY,
+          startCrop: { ...state.crop },
+          renderW: rect.renderW,
+          renderH: rect.renderH
+        };
+
+        el.cropBox.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+
+      el.cropBox.addEventListener('pointermove', (e) => {
+        if (!dragState) return;
+        const dx = (e.clientX - dragState.startX) / dragState.renderW;
+        const dy = (e.clientY - dragState.startY) / dragState.renderH;
+        const sc = dragState.startCrop;
+        const minSize = 0.12;
+        let next = { ...sc };
+
+        if (dragState.mode === 'move') {
+          next.x = Math.max(0, Math.min(1 - sc.w, sc.x + dx));
+          next.y = Math.max(0, Math.min(1 - sc.h, sc.y + dy));
+        } else {
+          if (dragState.mode.includes('w')) {
+            const maxDelta = sc.w - minSize;
+            const clampedDx = Math.max(-sc.x, Math.min(maxDelta, dx));
+            next.x = sc.x + clampedDx;
+            next.w = sc.w - clampedDx;
+          }
+          if (dragState.mode.includes('e')) {
+            next.w = Math.max(minSize, Math.min(1 - sc.x, sc.w + dx));
+          }
+          if (dragState.mode.includes('n')) {
+            const maxDelta = sc.h - minSize;
+            const clampedDy = Math.max(-sc.y, Math.min(maxDelta, dy));
+            next.y = sc.y + clampedDy;
+            next.h = sc.h - clampedDy;
+          }
+          if (dragState.mode.includes('s')) {
+            next.h = Math.max(minSize, Math.min(1 - sc.y, sc.h + dy));
+          }
+        }
+
+        state.crop = clampCrop(next);
+        renderCropOverlay();
+      });
+
+      const endCropDrag = () => {
+        if (!dragState) return;
+        dragState = null;
+        saveCropRegion();
+      };
+      el.cropBox.addEventListener('pointerup', endCropDrag);
+      el.cropBox.addEventListener('pointercancel', endCropDrag);
+
+      window.addEventListener('resize', () => {
+        if (state.cropEnabled && state.isConnected) {
+          renderCropOverlay();
+        }
+      });
+
+      async function connectChartTab() {
+        hideError();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          showError('Screen capture is not supported in this browser. Use a modern Chromium/Edge/Firefox desktop browser over HTTPS.');
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getDisplayMedia({
+            video: {
+              displaySurface: 'browser',
+              frameRate: { ideal: 15, max: 30 }
+            },
+            audio: false
+          });
+
+          disconnectChartTab(true);
+
+          state.stream = stream;
+          state.isConnected = true;
+          el.previewVideo.srcObject = stream;
+          el.previewVideo.classList.remove('hidden');
+          el.emptyCaptureState.classList.add('hidden');
+
+          const [videoTrack] = stream.getVideoTracks();
+          if (videoTrack) {
+            videoTrack.onended = () => {
+              disconnectChartTab(false);
+            };
+          }
+
+          el.previewVideo.onloadedmetadata = () => {
+            renderCropOverlay();
+          };
+
+          updateConnectionUI();
+        } catch (err) {
+          if (err && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+            showError(`Unable to capture tab: ${err.message || 'Unknown capture error'}`);
+          }
+        }
+      }
+
+      function disconnectChartTab(silentStop) {
+        if (state.isRunning) {
+          stopAutoAnalysis();
+        }
+
+        if (state.stream) {
+          state.stream.getTracks().forEach((track) => track.stop());
+          state.stream = null;
+        }
+
+        state.isConnected = false;
+        el.previewVideo.srcObject = null;
+        el.previewVideo.classList.add('hidden');
+        el.emptyCaptureState.classList.remove('hidden');
+        el.cropOverlay.classList.add('hidden');
+
+        if (!silentStop) {
+          el.snapshotMetaText.textContent = 'No frame captured';
+        }
+        updateConnectionUI();
+      }
+
+      function updateConnectionUI() {
+        if (state.isConnected) {
+          el.connectionDot.classList.remove('bg-slate-600');
+          el.connectionDot.classList.add('bg-emerald-400');
+          el.connectionText.textContent = 'Tab Connected';
+          el.connectionText.classList.remove('text-slate-300');
+          el.connectionText.classList.add('text-emerald-300');
+
+          el.disconnectTabBtn.disabled = false;
+          el.analyzeNowBtn.disabled = state.isAnalyzing;
+          el.startAutoBtn.disabled = state.isRunning;
+          el.stopAutoBtn.disabled = !state.isRunning;
+        } else {
+          el.connectionDot.classList.add('bg-slate-600');
+          el.connectionDot.classList.remove('bg-emerald-400');
+          el.connectionText.textContent = 'Not Connected';
+          el.connectionText.classList.add('text-slate-300');
+          el.connectionText.classList.remove('text-emerald-300');
+
+          el.disconnectTabBtn.disabled = true;
+          el.analyzeNowBtn.disabled = true;
+          el.startAutoBtn.disabled = true;
+          el.stopAutoBtn.disabled = true;
+        }
+        renderCropOverlay();
+      }
+
+      el.selectTabBtn.addEventListener('click', connectChartTab);
+      el.disconnectTabBtn.addEventListener('click', () => disconnectChartTab(false));
+
+      // -----------------------------------------------------------------------
+      // Offscreen Canvas Frame Extraction (JPEG 0.85, max width 1280px)
+      // -----------------------------------------------------------------------
+      function captureJpegSnapshot() {
+        if (!state.isConnected || el.previewVideo.readyState < 2) {
+          throw new Error('Video stream is not ready yet. Wait a moment for the tab frame to render.');
+        }
+
+        const vw = el.previewVideo.videoWidth;
+        const vh = el.previewVideo.videoHeight;
+        if (!vw || !vh) {
+          throw new Error('Captured tab has zero video dimensions.');
+        }
+
+        let sx = 0;
+        let sy = 0;
+        let sw = vw;
+        let sh = vh;
+
+        if (state.cropEnabled) {
+          sx = Math.round(state.crop.x * vw);
+          sy = Math.round(state.crop.y * vh);
+          sw = Math.max(64, Math.round(state.crop.w * vw));
+          sh = Math.max(64, Math.round(state.crop.h * vh));
+        }
+
+        const scale = sw > MAX_CAPTURE_WIDTH ? MAX_CAPTURE_WIDTH / sw : 1;
+        const dw = Math.round(sw * scale);
+        const dh = Math.round(sh * scale);
+
+        el.captureCanvas.width = dw;
+        el.captureCanvas.height = dh;
+
+        const ctx = el.captureCanvas.getContext('2d', { alpha: false });
+        ctx.drawImage(el.previewVideo, sx, sy, sw, sh, 0, 0, dw, dh);
+
+        const dataUrl = el.captureCanvas.toDataURL('image/jpeg', JPEG_QUALITY);
+        const base64 = dataUrl.split(',')[1];
+        const approxKb = Math.round((base64.length * 3) / 4 / 1024);
+
+        el.snapshotMetaText.textContent = `${dw}\u00d7${dh} JPEG \u00b7 ${approxKb} KB`;
+        return base64;
+      }
+
+      // -----------------------------------------------------------------------
+      // Clock-Synced Auto-Analysis Scheduler & Cooldown Protection
+      // -----------------------------------------------------------------------
+      function computeNextCaptureTime(nowMs) {
+        const candleMs = TIMEFRAME_SECONDS[state.timeframe] * 1000;
+        const targetOffset = candleMs - LEAD_TIME_MS;
+
+        let k = Math.floor((nowMs - targetOffset) / candleMs) + 1;
+        let candidate = k * candleMs + targetOffset;
+
+        // Ensure at least 15s cooldown after the previous auto-capture
+        let cooldownApplied = false;
+        while (state.lastAutoCaptureAt > 0 && (candidate - state.lastAutoCaptureAt) < MIN_AUTO_COOLDOWN_MS) {
+          candidate += candleMs;
+          cooldownApplied = true;
+        }
+
+        return { candidate, cooldownApplied };
+      }
+
+      function scheduleNextAutoTrigger() {
+        if (!state.isRunning) return;
+
+        clearTimeout(state.schedulerTimerId);
+        clearInterval(state.countdownTimerId);
+
+        const now = Date.now();
+        const { candidate, cooldownApplied } = computeNextCaptureTime(now);
+        state.nextTargetAt = candidate;
+
+        el.cooldownNotice.classList.toggle('hidden', !cooldownApplied && TIMEFRAME_SECONDS[state.timeframe] >= 15);
+        updateCountdownDisplay();
+
+        const delayMs = Math.max(50, candidate - now);
+        state.schedulerTimerId = setTimeout(async () => {
+          if (!state.isRunning) return;
+          state.lastAutoCaptureAt = Date.now();
+          await runAnalysis('auto');
+          if (state.isRunning) {
+            scheduleNextAutoTrigger();
+          }
+        }, delayMs);
+
+        state.countdownTimerId = setInterval(updateCountdownDisplay, 200);
+      }
+
+      function updateCountdownDisplay() {
+        if (!state.isRunning || !state.nextTargetAt) {
+          el.countdownText.textContent = 'Next capture in: --';
+          return;
+        }
+        const remainingSec = Math.max(0, Math.ceil((state.nextTargetAt - Date.now()) / 1000));
+        const padded = String(remainingSec).padStart(2, '0');
+        el.countdownText.textContent = `Next capture in: ${padded}s`;
+      }
+
+      function startAutoAnalysis() {
+        if (!state.isConnected || state.isRunning) return;
+        hideError();
+        state.isRunning = true;
+        el.engineStatusText.textContent = 'Running (Clock-Synced)';
+        el.engineStatusText.className = 'font-medium text-emerald-400';
+        el.startAutoBtn.disabled = true;
+        el.stopAutoBtn.disabled = false;
+        scheduleNextAutoTrigger();
+      }
+
+      function stopAutoAnalysis() {
+        state.isRunning = false;
+        state.nextTargetAt = 0;
+
+        clearTimeout(state.schedulerTimerId);
+        clearInterval(state.countdownTimerId);
+        state.schedulerTimerId = null;
+        state.countdownTimerId = null;
+
+        if (state.activeAbortController) {
+          state.activeAbortController.abort();
+          state.activeAbortController = null;
+        }
+
+        el.engineStatusText.textContent = 'Stopped / Idle';
+        el.engineStatusText.className = 'font-medium text-slate-200';
+        el.countdownText.textContent = 'Next capture in: --';
+        el.cooldownNotice.classList.add('hidden');
+
+        el.startAutoBtn.disabled = !state.isConnected;
+        el.stopAutoBtn.disabled = true;
+      }
+
+      el.startAutoBtn.addEventListener('click', startAutoAnalysis);
+      el.stopAutoBtn.addEventListener('click', stopAutoAnalysis);
+      el.analyzeNowBtn.addEventListener('click', () => runAnalysis('manual'));
+
+      // Timeframe selection
+      el.timeframeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tf = btn.dataset.tf;
+          if (!tf || !TIMEFRAME_SECONDS[tf]) return;
+          state.timeframe = tf;
+
+          el.timeframeButtons.forEach((b) => {
+            const active = b.dataset.tf === tf;
+            b.classList.toggle('bg-slate-800', active);
+            b.classList.toggle('text-slate-50', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('text-slate-400', !active);
+          });
+
+          el.activeTimeframeLabel.textContent = `Timeframe: ${tf} \u00b7 Trigger -4s`;
+
+          if (state.isRunning) {
+            scheduleNextAutoTrigger();
+          }
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // Analysis Execution (./analyze.php or Direct Local Override)
+      // -----------------------------------------------------------------------
+      async function runAnalysis(triggerSource) {
+        if (!state.isConnected || state.isAnalyzing) return;
+
+        let imageBase64;
+        try {
+          imageBase64 = captureJpegSnapshot();
+        } catch (err) {
+          showError(err.message);
+          return;
+        }
+
+        hideError();
+        state.isAnalyzing = true;
+        el.analyzeNowBtn.disabled = true;
+        el.analyzingOverlay.classList.remove('hidden');
+
+        if (!state.isRunning) {
+          el.engineStatusText.textContent = 'Analyzing Snapshot...';
+          el.engineStatusText.className = 'font-medium text-sky-400';
+        }
+
+        const controller = new AbortController();
+        state.activeAbortController = controller;
+        const captureTimestamp = Date.now();
+
+        try {
+          incrementDailyQuota();
+
+          const result = state.localApiKey
+            ? await callDirectGeminiOverride(imageBase64, state.timeframe, state.localApiKey, controller.signal)
+            : await callPhpProxy(imageBase64, state.timeframe, controller.signal);
+
+          // If user clicked Stop while in-flight during auto mode, discard stale auto signal
+          if (triggerSource === 'auto' && !state.isRunning) {
+            return;
+          }
+
+          renderSignalResult(result, captureTimestamp);
+          appendHistoryEntry(result, captureTimestamp, state.timeframe);
+          speakSignal(result.signal, result.confidence);
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            return;
+          }
+          showError(err.message || 'Unexpected error during analysis.');
+        } finally {
+          state.isAnalyzing = false;
+          state.activeAbortController = null;
+          el.analyzingOverlay.classList.add('hidden');
+          el.analyzeNowBtn.disabled = !state.isConnected;
+
+          if (!state.isRunning) {
+            el.engineStatusText.textContent = 'Stopped / Idle';
+            el.engineStatusText.className = 'font-medium text-slate-200';
+          }
+        }
+      }
+
+      async function callPhpProxy(imageBase64, timeframe, signal) {
+        const response = await fetch('./analyze.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_base64: imageBase64,
+            timeframe
+          }),
+          signal
+        });
+
+        const rawText = await response.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          if (rawText.trim().startsWith('<?php')) {
+            throw new Error(
+              'PHP is not executing in this preview environment. Deploy to Apache + PHP 8.x hosting or enter a temporary Gemini API key in Settings for local testing.'
+            );
+          }
+          throw new Error(`Invalid response from ./analyze.php (HTTP ${response.status}).`);
+        }
+
+        if (!response.ok) {
+          throw new Error(data.error || `Backend proxy error (HTTP ${response.status}).`);
+        }
+
+        return normalizeAnalysisResult(data);
+      }
+
+      async function callDirectGeminiOverride(imageBase64, timeframe, apiKey, signal) {
+        const systemPrompt = [
+          'You are an institutional quantitative technical analyst specializing in short-expiry candlestick price action.',
+          'Analyze the visible candlestick chart focusing on the last 5 to 10 candles, wick rejections, body momentum, and nearby support/resistance levels for the specified timeframe.',
+          'Output CALL if bullish structure favors an upward next candle, PUT if bearish structure favors a downward next candle, or WAIT if choppy/indecisive.',
+          'Keep reasoning strictly to 2 concise, actionable sentences.'
+        ].join(' ');
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const payload = {
+          systemInstruction: {
+            parts: [{ text: systemPrompt }]
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: 'image/jpeg',
+                    data: imageBase64
+                  }
+                },
+                {
+                  text: `Analyze this ${timeframe} timeframe candlestick chart snapshot and predict the next candle direction.`
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            thinkingConfig: { thinkingLevel: 'low' },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                signal: { type: 'STRING', enum: ['CALL', 'PUT', 'WAIT'] },
+                confidence: { type: 'INTEGER' },
+                pattern: { type: 'STRING' },
+                trend: { type: 'STRING' },
+                key_level: { type: 'STRING' },
+                reasoning: { type: 'STRING' }
+              },
+              required: ['signal', 'confidence', 'pattern', 'trend', 'key_level', 'reasoning']
+            }
+          }
+        };
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal
+        });
+
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          const msg = data?.error?.message || `Gemini API returned HTTP ${response.status}.`;
+          if (response.status === 429) {
+            throw new Error(`Rate limit exceeded (HTTP 429): ${msg}`);
+          }
+          throw new Error(msg);
+        }
+
+        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!candidateText) {
+          throw new Error('Gemini API returned an empty response.');
+        }
+
+        const cleanJson = candidateText.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
+        const parsed = JSON.parse(cleanJson);
+        return normalizeAnalysisResult(parsed);
+      }
+
+      function normalizeAnalysisResult(data) {
+        const rawSignal = String(data?.signal || 'WAIT').toUpperCase().trim();
+        const signal = ['CALL', 'PUT', 'WAIT'].includes(rawSignal) ? rawSignal : 'WAIT';
+        const confidence = Math.max(0, Math.min(100, Math.round(Number(data?.confidence ?? 50))));
+
+        return {
+          signal,
+          confidence,
+          pattern: String(data?.pattern || 'Unclassified Price Action'),
+          trend: String(data?.trend || 'Neutral / Ranging'),
+          key_level: String(data?.key_level || 'No clear level identified'),
+          reasoning: String(data?.reasoning || 'No reasoning provided.')
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // Signal Card & Breakdown Rendering
+      // -----------------------------------------------------------------------
+      function renderSignalResult(result, captureMs) {
+        const { signal, confidence, pattern, trend, key_level, reasoning } = result;
+
+        el.signalCardSurface.className = 'p-5 rounded-lg border transition-colors';
+        el.signalIconContainer.className = 'w-10 h-10 rounded-lg border flex items-center justify-center shrink-0';
+        el.confidenceBar.className = 'h-full transition-all duration-200';
+
+        if (signal === 'CALL') {
+          el.signalCardSurface.classList.add('bg-emerald-950/35', 'border-emerald-500/40');
+          el.signalIconContainer.classList.add('bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-400');
+          el.signalIconContainer.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`;
+          el.signalBadgeText.textContent = 'CALL (UP)';
+          el.signalBadgeText.className = 'text-2xl sm:text-3xl font-bold tracking-tight text-emerald-400';
+          el.confidenceValueText.className = 'mt-1.5 text-2xl sm:text-3xl font-mono font-bold text-emerald-300 tabular-nums';
+          el.confidenceBar.classList.add('bg-emerald-500');
+        } else if (signal === 'PUT') {
+          el.signalCardSurface.classList.add('bg-rose-950/35', 'border-rose-500/40');
+          el.signalIconContainer.classList.add('bg-rose-500/15', 'border-rose-500/40', 'text-rose-400');
+          el.signalIconContainer.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>`;
+          el.signalBadgeText.textContent = 'PUT (DOWN)';
+          el.signalBadgeText.className = 'text-2xl sm:text-3xl font-bold tracking-tight text-rose-400';
+          el.confidenceValueText.className = 'mt-1.5 text-2xl sm:text-3xl font-mono font-bold text-rose-300 tabular-nums';
+          el.confidenceBar.classList.add('bg-rose-500');
+        } else {
+          el.signalCardSurface.classList.add('bg-amber-950/25', 'border-amber-500/35');
+          el.signalIconContainer.classList.add('bg-amber-500/15', 'border-amber-500/40', 'text-amber-400');
+          el.signalIconContainer.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="12" x2="18" y2="12"/></svg>`;
+          el.signalBadgeText.textContent = 'WAIT / NO TRADE';
+          el.signalBadgeText.className = 'text-xl sm:text-2xl font-bold tracking-tight text-amber-300';
+          el.confidenceValueText.className = 'mt-1.5 text-2xl sm:text-3xl font-mono font-bold text-amber-300 tabular-nums';
+          el.confidenceBar.classList.add('bg-amber-500');
+        }
+
+        el.confidenceValueText.textContent = `${confidence}%`;
+        el.confidenceBar.style.width = `${confidence}%`;
+        el.suggestedExpiryText.textContent = computeSuggestedExpiry(captureMs, state.timeframe);
+        el.analysisTimestampText.textContent = formatTime(new Date(captureMs));
+
+        el.patternText.textContent = pattern;
+        el.trendText.textContent = trend;
+        el.keyLevelText.textContent = key_level;
+        el.reasoningText.textContent = reasoning;
+      }
+
+      function showError(message) {
+        el.errorMessageText.textContent = message;
+        el.errorBanner.classList.remove('hidden');
+      }
+
+      function hideError() {
+        el.errorBanner.classList.add('hidden');
+        el.errorMessageText.textContent = '';
+      }
+
+      el.dismissErrorBtn.addEventListener('click', hideError);
+
+      // -----------------------------------------------------------------------
+      // Live Signal History Log & Win-Rate Calculator
+      // -----------------------------------------------------------------------
+      function appendHistoryEntry(result, captureMs, timeframe) {
+        const entry = {
+          id: `${captureMs}-${Math.random().toString(36).slice(2, 7)}`,
+          timestamp: formatTime(new Date(captureMs)),
+          timeframe,
+          signal: result.signal,
+          pattern: result.pattern,
+          confidence: result.confidence,
+          outcome: null // 'win' | 'loss' | null
+        };
+
+        state.history.unshift(entry);
+        saveHistory();
+        renderHistoryLog();
+      }
+
+      function renderHistoryLog() {
+        const total = state.history.length;
+        const wins = state.history.filter((r) => r.outcome === 'win').length;
+        const losses = state.history.filter((r) => r.outcome === 'loss').length;
+        const decided = wins + losses;
+        const winRate = decided > 0 ? `${((wins / decided) * 100).toFixed(1)}%` : '--%';
+
+        el.totalSignalsCount.textContent = String(total);
+        el.winsCount.textContent = String(wins);
+        el.lossesCount.textContent = String(losses);
+        el.winRateText.textContent = winRate;
+        el.clearLogBtn.disabled = total === 0;
+
+        if (total === 0) {
+          el.historyTableBody.innerHTML = `
+            <tr id="emptyHistoryRow">
+              <td colspan="6" class="py-10 px-5 text-center text-xs text-slate-400">
+                No signals logged yet. Capture a chart frame using <strong class="text-slate-300 font-medium">Start Auto-Analysis</strong> or <strong class="text-slate-300 font-medium">Analyze Now (Single)</strong>.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        el.historyTableBody.innerHTML = state.history.map((item) => {
+          const dirClass =
+            item.signal === 'CALL'
+              ? 'text-emerald-400'
+              : item.signal === 'PUT'
+                ? 'text-rose-400'
+                : 'text-amber-300';
+          const dirLabel =
+            item.signal === 'CALL'
+              ? 'CALL (UP)'
+              : item.signal === 'PUT'
+                ? 'PUT (DOWN)'
+                : 'WAIT';
+
+          const winActive = item.outcome === 'win'
+            ? 'bg-emerald-600 text-white border-emerald-500'
+            : 'bg-canvas text-slate-400 border-slate-700 hover:text-emerald-300 hover:border-emerald-500/50';
+          const lossActive = item.outcome === 'loss'
+            ? 'bg-rose-600 text-white border-rose-500'
+            : 'bg-canvas text-slate-400 border-slate-700 hover:text-rose-300 hover:border-rose-500/50';
+
+          return `
+            <tr class="hover:bg-slate-800/35 transition-colors">
+              <td class="py-3 px-5 font-mono text-xs text-slate-300 whitespace-nowrap">${escapeHtml(item.timestamp)}</td>
+              <td class="py-3 px-4 font-mono text-xs text-slate-300 whitespace-nowrap">${escapeHtml(item.timeframe)}</td>
+              <td class="py-3 px-4 font-semibold text-xs whitespace-nowrap ${dirClass}">${dirLabel}</td>
+              <td class="py-3 px-4 text-xs sm:text-sm text-slate-200 max-w-xs truncate" title="${escapeHtml(item.pattern)}">${escapeHtml(item.pattern)}</td>
+              <td class="py-3 px-4 font-mono text-xs text-right text-slate-200 whitespace-nowrap">${item.confidence}%</td>
+              <td class="py-3 px-5 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-id="${escapeHtml(item.id)}"
+                    data-outcome="win"
+                    class="outcome-btn px-2.5 py-1 text-xs font-medium border rounded-md transition-colors ${winActive}"
+                  >
+                    Win
+                  </button>
+                  <button
+                    type="button"
+                    data-id="${escapeHtml(item.id)}"
+                    data-outcome="loss"
+                    class="outcome-btn px-2.5 py-1 text-xs font-medium border rounded-md transition-colors ${lossActive}"
+                  >
+                    Loss
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      el.historyTableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('.outcome-btn');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const outcome = btn.dataset.outcome;
+        const row = state.history.find((item) => item.id === id);
+        if (!row) return;
+
+        row.outcome = row.outcome === outcome ? null : outcome;
+        saveHistory();
+        renderHistoryLog();
+      });
+
+      el.clearLogBtn.addEventListener('click', () => {
+        state.history = [];
+        saveHistory();
+        renderHistoryLog();
+      });
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // -----------------------------------------------------------------------
+      // Live System Clock Loop & Initialization
+      // -----------------------------------------------------------------------
+      function updateSystemClock() {
+        el.systemClockText.textContent = `Clock: ${formatTime(new Date())}`;
+      }
+
+      function init() {
+        updateRoutingUI();
+        updateVoiceUI();
+        updateCropButtonUI();
+        updateConnectionUI();
+        renderHistoryLog();
+        el.dailyCounterText.textContent = String(state.dailyQuota.count);
+        updateSystemClock();
+        setInterval(updateSystemClock, 500);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
